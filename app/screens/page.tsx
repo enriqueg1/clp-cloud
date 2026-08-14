@@ -65,9 +65,9 @@ export default function ScreensDashboard() {
             <Monitor className="w-6 h-6 text-sky-400" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-slate-100">Visão SCADA & Dashboards</h1>
+            <h1 className="text-lg font-bold text-slate-100">Supervisório Web & Dashboards</h1>
             <p className="text-xs text-slate-400">
-              Plataforma de visualização industrial no estilo AVEVA / OSIsoft PI Vision
+              Plataforma de visualização industrial
             </p>
           </div>
         </div>
@@ -77,7 +77,7 @@ export default function ScreensDashboard() {
           className="flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-sky-600/20 transition-all hover:scale-105"
         >
           <Plus className="w-4 h-4" />
-          Criar Nova Tela SCADA
+          Criar Nova Tela
         </button>
       </header>
 
@@ -133,7 +133,7 @@ export default function ScreensDashboard() {
                     {screen.title}
                   </h3>
                   <p className="text-xs text-slate-400 mt-2 line-clamp-2 leading-relaxed">
-                    {screen.description || 'Tela personalizada SCADA sem descrição fornecida.'}
+                    {screen.description || 'Tela personalizada sem descrição fornecida.'}
                   </p>
                 </div>
 

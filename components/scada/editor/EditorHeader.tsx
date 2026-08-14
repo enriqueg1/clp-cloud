@@ -26,7 +26,7 @@ import {
   Loader2,
 } from 'lucide-react';
 
-// Custom PI Vision Exact SVG Icons matching the user's screenshot
+// Icones SVG de Controle
 const IconOrdemTrigger = () => (
   <svg viewBox="0 0 16 16" className="w-4 h-4 fill-current text-slate-200">
     <rect x="2" y="5" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -165,7 +165,7 @@ export const EditorHeader: React.FC = () => {
       setSaving(true);
       const layoutData = {
         id: screenId,
-        title: title || 'Tela SCADA Sem Título',
+        title: title || 'Tela Sem Título',
         elements,
         canvasConfig,
         updatedAt: new Date().toISOString(),
@@ -218,7 +218,7 @@ export const EditorHeader: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-[11px] font-mono text-slate-400">PI Vision SCADA Builder</span>
+          <span className="text-[11px] font-mono text-slate-400">Supervisório Web Builder</span>
           <button
             onClick={handleSave}
             disabled={saving}
