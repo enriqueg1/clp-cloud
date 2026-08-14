@@ -88,7 +88,7 @@ const defaultCanvasConfig: CanvasConfig = {
 
 export const useSCADAStore = create<SCADAStoreState>((set, get) => ({
   screenId: 'new-screen',
-  title: 'Nova Tela SCADA',
+  title: 'Nova Tela',
   description: '',
   elements: [],
   canvasConfig: defaultCanvasConfig,

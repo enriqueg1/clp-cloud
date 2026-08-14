@@ -185,7 +185,7 @@ export const SCADAStage: React.FC<SCADAStageProps> = ({ readOnly = false }) => {
   if (!mounted) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-slate-950 text-slate-400 font-mono text-sm">
-        Carregando Canvas SCADA 2D Engine...
+        Carregando...
       </div>
     );
   }

@@ -106,7 +106,7 @@ export const TagSearchDrawer: React.FC = () => {
         <h2 className="text-sm font-bold tracking-wide">Ativos</h2>
       </div>
 
-      {/* Visual Tool Shortcut Icons Bar (Estilo PI Vision Imagens 3 e 4) */}
+      {/* Visual Tool Shortcut Icons Bar (Supervisório Web) */}
       <div className="bg-[#24354a] p-1.5 flex items-center justify-between border-b border-slate-700 text-slate-300">
         <button
           onClick={() => selectWidgetType('trend_chart')}
@@ -159,14 +159,14 @@ export const TagSearchDrawer: React.FC = () => {
         </button>
       </div>
 
-      {/* Search Input Container (Estilo PI Vision Imagens 3 e 4) */}
+      {/* Search Input Container (Supervisório Web) */}
       <div className="p-2.5 bg-[#dce3ec] border-b border-slate-300">
         <div className="relative flex items-center bg-white border border-slate-400 rounded focus-within:border-blue-600 focus-within:ring-1 focus-within:ring-blue-600 shadow-sm">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search in PI System"
+            placeholder="Pesquisar Tags / Ativos"
             className="w-full pl-2.5 pr-8 py-1 text-xs text-slate-800 bg-transparent focus:outline-none placeholder-slate-500 font-sans"
           />
           {searchQuery ? (

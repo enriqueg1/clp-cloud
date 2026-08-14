@@ -81,7 +81,7 @@ export const TrendChartWidget: React.FC<TrendChartWidgetProps> = ({ element }) =
         height: `${element.height}px`,
       }}
     >
-      {/* Chart Header (Estilo PI Vision) */}
+      {/* Header do Gráfico de Tendência (Supervisório Web) */}
       <div className="flex items-center justify-between border-b border-slate-800/80 pb-1.5 mb-1">
         <div className="flex items-center gap-2">
           <Activity className="w-4 h-4 text-sky-400 animate-pulse" />

@@ -44,7 +44,7 @@ export default function BuilderPage() {
     return (
       <div className="w-screen h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-300 font-mono">
         <div className="w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full animate-spin mb-4" />
-        Carregando layout da tela SCADA...
+        Carregando layout da tela...
       </div>
     );
   }

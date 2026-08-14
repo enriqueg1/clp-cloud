@@ -568,7 +568,7 @@ export const PropertyPanel: React.FC = () => {
 
   return (
     <aside className="w-80 bg-[#dbe2ed] text-slate-900 border-l border-slate-400 flex flex-col h-full select-none font-sans shadow-2xl">
-      {/* Header Estilo PI Vision */}
+      {/* Header Supervisório Web */}
       <div className="p-3 border-b border-slate-300 bg-[#1e2d42] text-white flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-bold tracking-wide flex items-center gap-1.5">

@@ -10,7 +10,7 @@ export const Toolbox: React.FC = () => {
 
   return (
     <div className="flex h-full select-none font-sans">
-      {/* Dark Navy Vertical Icon Navigation Bar (Estilo PI Vision) */}
+      {/* Dark Navy Vertical Icon Navigation Bar (Supervisório Web) */}
       <div className="w-12 bg-[#121c2b] border-r border-[#26374e] flex flex-col items-center py-3 space-y-4 shrink-0">
         <button
           onClick={() => setActiveTab('ativos')}
@@ -19,7 +19,7 @@ export const Toolbox: React.FC = () => {
               ? 'bg-[#2563eb] text-white shadow'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#1e2d42]'
           }`}
-          title="Ativos / Pesquisa de Tags PI System"
+          title="Ativos / Pesquisa de Tags"
         >
           <Database className="w-5 h-5" />
         </button>
