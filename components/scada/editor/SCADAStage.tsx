@@ -10,6 +10,8 @@ import { BarChartWidget } from '../shapes/BarChartWidget';
 import { ContextMenu } from './ContextMenu';
 import { GridSettingsPanel } from './GridSettingsPanel';
 import { Grid } from 'lucide-react';
+import { extractClipboardContent } from '@/lib/scada/svg-parser';
+import { SCADAElement } from '@/types/scada';
 
 // Custom PI Vision Exact SVG Icons matching the user's screenshot (Image 2)
 const IconZoomPlus = () => (
@@ -70,7 +72,70 @@ export const SCADAStage: React.FC<SCADAStageProps> = ({ readOnly = false }) => {
     setMounted(true);
   }, []);
 
-  // Keyboard Shortcuts (Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X, Delete, Arrow Keys Nudging)
+  // Global Clipboard Paste Listener (PowerPoint SVGs, Images, HTML, Raw text & Store clipboard)
+  useEffect(() => {
+    if (readOnly) return;
+
+    const handlePasteEvent = async (e: ClipboardEvent) => {
+      const activeEl = document.activeElement;
+      if (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)) {
+        return;
+      }
+
+      // Check external clipboard (PowerPoint icons, images, SVGs)
+      if (e.clipboardData) {
+        const imported = await extractClipboardContent(e);
+        if (imported) {
+          e.preventDefault();
+          e.stopPropagation();
+
+          const currentEls = useSCADAStore.getState().elements;
+          const id = `custom-svg-${Date.now().toString().slice(-5)}`;
+
+          const newElement: SCADAElement = {
+            id,
+            type: 'custom_svg',
+            name: imported.name,
+            svgPath: imported.svgPath,
+            imageSrc: imported.imageSrc,
+            viewBox: imported.viewBox,
+            x: 180 + (currentEls.length * 20) % 200,
+            y: 180 + (currentEls.length * 20) % 200,
+            width: imported.width,
+            height: imported.height,
+            rotation: 0,
+            zIndex: currentEls.length,
+            fill: imported.defaultFill || '#0284c7',
+            stroke: imported.defaultStroke || '#ffffff',
+            strokeWidth: 2,
+            opacity: 1,
+            binding: {},
+            conditionals: [],
+          };
+
+          useSCADAStore.setState((state) => ({
+            elements: [...state.elements, newElement],
+            selectedElementIds: [id],
+            history: [...state.history, [...state.elements, newElement]],
+            historyIndex: state.history.length,
+          }));
+          return;
+        }
+      }
+
+      // Fallback: If no external clipboard item, paste internal SCADA store clipboard item
+      const clipboardStoreItem = useSCADAStore.getState().clipboard;
+      if (clipboardStoreItem) {
+        e.preventDefault();
+        useSCADAStore.getState().pasteElement();
+      }
+    };
+
+    window.addEventListener('paste', handlePasteEvent);
+    return () => window.removeEventListener('paste', handlePasteEvent);
+  }, [readOnly]);
+
+  // Keyboard Shortcuts (Ctrl+A, Ctrl+C, Ctrl+X, Delete, Arrow Keys Nudging)
   useEffect(() => {
     if (readOnly) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -84,9 +149,6 @@ export const SCADAStage: React.FC<SCADAStageProps> = ({ readOnly = false }) => {
       } else if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
         e.preventDefault();
         copyElement();
-      } else if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
-        e.preventDefault();
-        pasteElement();
       } else if ((e.ctrlKey || e.metaKey) && e.key === 'x') {
         e.preventDefault();
         cutElement();
@@ -254,6 +316,50 @@ export const SCADAStage: React.FC<SCADAStageProps> = ({ readOnly = false }) => {
     if (dataStr) {
       try {
         const parsed = JSON.parse(dataStr);
+        if (parsed.type === 'symbol' && parsed.symbol) {
+          const sym = parsed.symbol;
+          if (!containerRef.current) return;
+          const rect = containerRef.current.getBoundingClientRect();
+          const scrollLeft = containerRef.current.scrollLeft || 0;
+          const scrollTop = containerRef.current.scrollTop || 0;
+
+          const dropX = Math.round((e.clientX - rect.left + scrollLeft) / zoom);
+          const dropY = Math.round((e.clientY - rect.top + scrollTop) / zoom);
+
+          const symWidth = sym.defaultWidth || 80;
+          const symHeight = sym.defaultHeight || 80;
+
+          const id = `symbol-${Date.now().toString().slice(-5)}`;
+          const newElement = {
+            id,
+            type: 'image_symbol' as const,
+            name: sym.name,
+            symbolCategory: sym.category,
+            symbolId: sym.id,
+            svgPath: sym.svgPath,
+            viewBox: sym.viewBox,
+            x: Math.max(0, Math.round(dropX - symWidth / 2)),
+            y: Math.max(0, Math.round(dropY - symHeight / 2)),
+            width: symWidth,
+            height: symHeight,
+            rotation: 0,
+            zIndex: elements.length,
+            fill: 'transparent',
+            stroke: '#ffffff',
+            strokeWidth: 2,
+            opacity: 1,
+            binding: {},
+            conditionals: [],
+          };
+
+          useSCADAStore.setState((state) => ({
+            elements: [...state.elements, newElement],
+            selectedElementIds: [id],
+            history: [...state.history, [...state.elements, newElement]],
+            historyIndex: state.history.length,
+          }));
+          return;
+        }
         tagName = parsed.tag_name || tagName;
         unit = parsed.unit || '';
       } catch {}

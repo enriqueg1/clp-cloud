@@ -25,9 +25,13 @@ export const ImageSymbolShape: React.FC<ImageSymbolShapeProps> = ({ element, tel
       ? dynamicState.fill
       : iconColor;
 
-  // Compute scaling factor from 24x24 viewBox (Material Design Icons standard)
-  const scaleX = width / 24;
-  const scaleY = height / 24;
+  // Compute scaling factor from viewBox standard (defaulting to 24x24 for standard MDI)
+  const viewBoxParts = element.viewBox ? element.viewBox.trim().split(/\s+/) : [];
+  const viewBoxW = viewBoxParts.length === 4 ? parseFloat(viewBoxParts[2]) || 24 : 24;
+  const viewBoxH = viewBoxParts.length === 4 ? parseFloat(viewBoxParts[3]) || 24 : 24;
+
+  const scaleX = width / viewBoxW;
+  const scaleY = height / viewBoxH;
 
   return (
     <Group width={width} height={height}>

@@ -143,6 +143,7 @@ export const useSCADAStore = create<SCADAStoreState>((set, get) => ({
       symbolCategory: symbol.category,
       symbolId: symbol.id,
       svgPath: symbol.svgPath,
+      viewBox: symbol.viewBox,
       x: 150 + (elements.length * 20) % 200,
       y: 150 + (elements.length * 20) % 200,
       width: symbol.defaultWidth || 80,

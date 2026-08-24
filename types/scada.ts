@@ -15,7 +15,8 @@ export type SCADAElementType =
   | 'radial_gauge'
   | 'trend_chart'
   | 'bar_chart'
-  | 'image_symbol';
+  | 'image_symbol'
+  | 'custom_svg';
 
 export interface ConditionalRule {
   id: string;
@@ -70,6 +71,8 @@ export interface SCADAElement {
   symbolCategory?: string;
   symbolId?: string;
   svgPath?: string; // SVG path data or multi-paths
+  viewBox?: string;
+  imageSrc?: string; // Data URL for imported bitmap/vector images
   
   // Custom Line & Shape Props (Estilo PI Vision)
   dashStyle?: 'solid' | 'dashed' | 'dotted';

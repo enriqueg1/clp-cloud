@@ -9,6 +9,10 @@ export const ImageLibraryDrawer: React.FC = () => {
   const { addImageSymbol } = useSCADAStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({
+    britagem_mineracao: true,
+    piroprocessamento_termica: true,
+    moagem_mistura: true,
+    movimentacao_fluidos_solidos: true,
     automacao_pid: true,
     eletrica_energia: true,
     instalacoes_predios: true,
@@ -40,14 +44,14 @@ export const ImageLibraryDrawer: React.FC = () => {
           </span>
         </h2>
 
-        {/* Live Search Bar for MDI Icons in Portuguese & English */}
+        {/* Live Search Bar for MDI & P&ID Icons in Portuguese & English */}
         <div className="relative">
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar (válvula, bomba, motor, rede, tanque)..."
+            placeholder="Buscar (britador, forno, moinho, bomba, silo)..."
             className="w-full bg-[#131d2b] border border-[#334866] focus:border-sky-500 rounded pl-8 pr-7 py-1 text-xs text-slate-100 placeholder-slate-400 focus:outline-none font-sans"
           />
           {searchQuery && (
@@ -107,9 +111,14 @@ export const ImageLibraryDrawer: React.FC = () => {
                   {displayedSymbols.map((sym: SymbolItem) => (
                     <button
                       key={sym.id}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('application/json', JSON.stringify({ type: 'symbol', symbol: sym }));
+                        e.dataTransfer.effectAllowed = 'copy';
+                      }}
                       onClick={() => addImageSymbol(sym)}
-                      title={`${sym.name} ${sym.nameEn ? `(${sym.nameEn})` : ''} - Clique para adicionar ao Canvas`}
-                      className="flex flex-col items-center justify-center p-2 bg-white hover:bg-sky-100 border border-slate-300 hover:border-sky-500 rounded transition-all group shadow-sm min-h-[64px]"
+                      title={`${sym.name} ${sym.nameEn ? `(${sym.nameEn})` : ''} - Clique ou arraste para adicionar ao Canvas`}
+                      className="flex flex-col items-center justify-center p-2 bg-white hover:bg-sky-100 border border-slate-300 hover:border-sky-500 rounded transition-all group shadow-sm min-h-[64px] cursor-grab active:cursor-grabbing"
                     >
                       <svg
                         viewBox={sym.viewBox || '0 0 24 24'}

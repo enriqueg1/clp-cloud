@@ -14,7 +14,7 @@ import { ArcShape } from './ArcShape';
 import { VerticalGaugeShape } from './VerticalGaugeShape';
 import { HorizontalGaugeShape } from './HorizontalGaugeShape';
 import { RadialGaugeShape } from './RadialGaugeShape';
-import { ImageSymbolShape } from './ImageSymbolShape';
+import { CustomSvgRenderer } from './CustomSvgRenderer';
 import { evaluateElementDynamicState } from '@/lib/scada/rule-engine';
 
 interface SCADAElementRendererProps {
@@ -32,7 +32,8 @@ export const SCADAElementRenderer: React.FC<SCADAElementRendererProps> = ({
 
   switch (element.type) {
     case 'image_symbol':
-      return <ImageSymbolShape element={element} telemetry={telemetry} />;
+    case 'custom_svg':
+      return <CustomSvgRenderer element={element} telemetry={telemetry} />;
 
     case 'static_text':
       return <StaticTextShape element={element} telemetry={telemetry} />;
