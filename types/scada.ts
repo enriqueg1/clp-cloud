@@ -51,9 +51,29 @@ export interface PenConfig {
   maxRange?: number;
 }
 
+export interface PartMultistateRule {
+  condition: 'eq' | 'gt' | 'lt' | 'between' | '>=' | '<=' | '==' | '!=';
+  value: number | string | boolean;
+  secondValue?: number;
+  fillColor: string;
+}
+
+export interface ShapePartConfig {
+  partId: string;         // Ex: 'housing', 'base', 'flywheel'
+  label: string;          // Ex: 'Carcaça', 'Base Inferior', 'Volante'
+  defaultFill: string;    // Cor padrão
+  defaultStroke?: string;
+  fillColor?: string;     // Cor estática customizada pelo usuário
+  strokeColor?: string;
+  tagName?: string;       // Tag vinculada a esta parte específica (InfluxDB)
+  svgPath?: string;       // Caminho d="..." da parte
+  multistateRules?: PartMultistateRule[];
+}
+
 export interface SCADAElement {
   id: string;
   type: SCADAElementType;
+  subType?: 'grouped_svg' | string;
   name: string;
   x: number;
   y: number;
@@ -67,12 +87,15 @@ export interface SCADAElement {
   strokeWidth: number;
   opacity: number;
   
-  // Symbol Library Props
+  // Symbol Library Props & Multi-Part SVG Grouping
   symbolCategory?: string;
   symbolId?: string;
   svgPath?: string; // SVG path data or multi-paths
   viewBox?: string;
   imageSrc?: string; // Data URL for imported bitmap/vector images
+  svgRaw?: string;                          // Código SVG original
+  parts?: Record<string, ShapePartConfig>;  // Configuração individual de cada partId
+  groupedChildren?: SCADAElement[];         // Elementos originais para agrupamento simples e restauração sem deslocamento
   
   // Custom Line & Shape Props (Estilo PI Vision)
   dashStyle?: 'solid' | 'dashed' | 'dotted';

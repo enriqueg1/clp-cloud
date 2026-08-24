@@ -5,7 +5,7 @@ import { Group, Path, Image as KonvaImage } from 'react-konva';
 import useImage from 'use-image';
 import Konva from 'konva';
 import { SCADAElement, TelemetryPoint } from '@/types/scada';
-import { evaluateElementDynamicState } from '@/lib/scada/rule-engine';
+import { evaluateElementDynamicState, evaluatePartDynamicColor } from '@/lib/scada/rule-engine';
 
 interface CustomSvgRendererProps {
   element: SCADAElement;
@@ -75,18 +75,44 @@ export const CustomSvgRenderer: React.FC<CustomSvgRendererProps> = ({ element, t
     );
   }
 
-  // 2. Render Vector SVG Paths with exact object contour fill & stroke (NO outer rectangle!)
+  // Parse viewBox standard
   const viewBoxParts = element.viewBox ? element.viewBox.trim().split(/[\s,]+/) : [];
-  const viewBoxW = viewBoxParts.length === 4 ? parseFloat(viewBoxParts[2]) || 24 : 24;
-  const viewBoxH = viewBoxParts.length === 4 ? parseFloat(viewBoxParts[3]) || 24 : 24;
+  const viewBoxMinX = viewBoxParts.length === 4 ? parseFloat(viewBoxParts[0]) || 0 : 0;
+  const viewBoxMinY = viewBoxParts.length === 4 ? parseFloat(viewBoxParts[1]) || 0 : 0;
+  const viewBoxW = viewBoxParts.length === 4 ? parseFloat(viewBoxParts[2]) || width || 24 : width || 24;
+  const viewBoxH = viewBoxParts.length === 4 ? parseFloat(viewBoxParts[3]) || height || 24 : height || 24;
 
   const scaleX = width / viewBoxW;
   const scaleY = height / viewBoxH;
 
+  // 2. Render Multi-Part Grouped SVG (Carcaça, Mandíbula, Volante, Base, etc.)
+  if (element.parts && Object.keys(element.parts).length > 0) {
+    const partEntries = Object.values(element.parts);
+    return (
+      <Group width={width} height={height}>
+        <Group scaleX={scaleX} scaleY={scaleY} x={-viewBoxMinX * scaleX} y={-viewBoxMinY * scaleY}>
+          {partEntries.map((part) => {
+            const partState = evaluatePartDynamicColor(part, telemetry);
+            return (
+              <Path
+                key={part.partId}
+                data={part.svgPath || ''}
+                fill={partState.fill}
+                stroke={element.strokeWidth && element.strokeWidth > 0 ? (partState.stroke || iconColor) : undefined}
+                strokeWidth={element.strokeWidth && element.strokeWidth > 0 ? element.strokeWidth / Math.max(scaleX, 1) : 0}
+                fillRule="evenodd"
+              />
+            );
+          })}
+        </Group>
+      </Group>
+    );
+  }
+
+  // 3. Render Single Vector SVG Path
   return (
     <Group width={width} height={height}>
-      {/* Scaled Vector Path rendering contour and fill of the object itself */}
-      <Group scaleX={scaleX} scaleY={scaleY}>
+      <Group scaleX={scaleX} scaleY={scaleY} x={-viewBoxMinX * scaleX} y={-viewBoxMinY * scaleY}>
         <Path
           data={svgPath}
           fill={fillColor}

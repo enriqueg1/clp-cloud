@@ -10,7 +10,7 @@ import { BarChartWidget } from '../shapes/BarChartWidget';
 import { ContextMenu } from './ContextMenu';
 import { GridSettingsPanel } from './GridSettingsPanel';
 import { Grid } from 'lucide-react';
-import { extractClipboardContent } from '@/lib/scada/svg-parser';
+import { extractClipboardContent, parseSvgToNativeElements } from '@/lib/scada/svg-parser';
 import { SCADAElement } from '@/types/scada';
 
 // Custom PI Vision Exact SVG Icons matching the user's screenshot (Image 2)
@@ -84,10 +84,54 @@ export const SCADAStage: React.FC<SCADAStageProps> = ({ readOnly = false }) => {
 
       // Check external clipboard (PowerPoint icons, images, SVGs)
       if (e.clipboardData) {
+        // 1. Direct SVG markup extraction for Native SVG Decomposition (SVG Explode)
+        let svgMarkup = '';
+        const htmlData = e.clipboardData.getData('text/html');
+        if (htmlData) {
+          const svgMatch = htmlData.match(/<svg[\s\S]*?<\/svg>/i);
+          if (svgMatch) svgMarkup = svgMatch[0];
+        }
+
+        if (!svgMarkup) {
+          const directSvg = e.clipboardData.getData('image/svg+xml');
+          if (directSvg && directSvg.includes('<svg')) svgMarkup = directSvg;
+        }
+
+        if (!svgMarkup) {
+          const textData = e.clipboardData.getData('text/plain');
+          if (textData && textData.trim().startsWith('<svg') && textData.includes('</svg>')) {
+            svgMarkup = textData.trim();
+          }
+        }
+
+        if (svgMarkup) {
+          e.preventDefault();
+          e.stopPropagation();
+
+          const centerPos = { x: 200, y: 150 };
+          const nativeElements = parseSvgToNativeElements(svgMarkup, centerPos);
+
+          if (nativeElements.length > 0) {
+            useSCADAStore.getState().addMultipleElements(nativeElements);
+            return;
+          }
+        }
+
+        // 2. Fallback to image blobs or vector extract
         const imported = await extractClipboardContent(e);
         if (imported) {
           e.preventDefault();
           e.stopPropagation();
+
+          if (imported.type === 'vector' && imported.svgPath) {
+            const centerPos = { x: 200, y: 150 };
+            const fallbackMarkup = `<svg viewBox="${imported.viewBox || '0 0 100 100'}"><path d="${imported.svgPath}" fill="${imported.defaultFill || '#0284c7'}" stroke="${imported.defaultStroke || '#ffffff'}"/></svg>`;
+            const nativeElements = parseSvgToNativeElements(fallbackMarkup, centerPos);
+            if (nativeElements.length > 0) {
+              useSCADAStore.getState().addMultipleElements(nativeElements);
+              return;
+            }
+          }
 
           const currentEls = useSCADAStore.getState().elements;
           const id = `custom-svg-${Date.now().toString().slice(-5)}`;
@@ -143,7 +187,13 @@ export const SCADAStage: React.FC<SCADAStageProps> = ({ readOnly = false }) => {
         return;
       }
 
-      if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'g' || e.key === 'G')) {
+        e.preventDefault();
+        useSCADAStore.getState().ungroupSelectedElement();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'g' || e.key === 'G')) {
+        e.preventDefault();
+        useSCADAStore.getState().groupSelectedElements();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
         e.preventDefault();
         selectAllElements();
       } else if ((e.ctrlKey || e.metaKey) && e.key === 'c') {

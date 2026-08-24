@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useSCADAStore } from '@/lib/store/useSCADAStore';
-import { ConditionalRule, SCADAElement, PenConfig } from '@/types/scada';
+import { ConditionalRule, SCADAElement, PenConfig, ShapePartConfig, PartMultistateRule, TelemetryPoint } from '@/types/scada';
 import {
   Sliders,
   Database,
@@ -24,6 +24,8 @@ import {
   UploadCloud,
   X,
   Activity,
+  FolderPlus,
+  FolderMinus,
 } from 'lucide-react';
 
 const TagDiamondIcon = () => (
@@ -493,6 +495,8 @@ export const PropertyPanel: React.FC = () => {
           </div>
         </div>
 
+
+
         <button
           onClick={() => deleteElement()}
           className="w-full py-2 bg-red-600 hover:bg-red-500 text-white font-semibold rounded text-xs flex items-center justify-center gap-2 shadow"
@@ -697,6 +701,8 @@ export const PropertyPanel: React.FC = () => {
                 </div>
               )}
 
+
+
               {/* Stroke Color */}
               <div className="flex items-center justify-between">
                 <label className="font-semibold text-slate-700">Stroke (Borda/Linha)</label>
@@ -833,6 +839,7 @@ export const PropertyPanel: React.FC = () => {
 
         {activeInspectorTab === 'binding' && (
           <div className="space-y-4 text-xs">
+
             {/* Quick Multi-State Clipboard Bar */}
             <div className="flex gap-2 p-2 bg-purple-50 border border-purple-300 rounded">
               <button

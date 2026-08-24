@@ -7,6 +7,8 @@ export interface SymbolItem {
   viewBox?: string;
   defaultWidth?: number;
   defaultHeight?: number;
+  subType?: 'grouped_svg' | string;
+  parts?: Record<string, import('@/types/scada').ShapePartConfig>;
 }
 
 export interface SymbolCategory {

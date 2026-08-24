@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Rect, Circle } from 'react-konva';
+import { Rect, Circle, Group } from 'react-konva';
 import { SCADAElement, TelemetryPoint } from '@/types/scada';
 import { SiloTankShape } from './SiloTankShape';
 import { MotorShape } from './MotorShape';
@@ -30,9 +30,35 @@ export const SCADAElementRenderer: React.FC<SCADAElementRendererProps> = ({
 }) => {
   const dynamicState = evaluateElementDynamicState(element, telemetry);
 
+  if (element.groupedChildren && element.groupedChildren.length > 0) {
+    let initialMinX = Infinity;
+    let initialMinY = Infinity;
+    element.groupedChildren.forEach((child) => {
+      initialMinX = Math.min(initialMinX, child.x);
+      initialMinY = Math.min(initialMinY, child.y);
+    });
+
+    return (
+      <Group width={element.width} height={element.height}>
+        {/* Invisible hit rect so the group can be dragged/clicked anywhere inside its bounding box */}
+        <Rect x={0} y={0} width={element.width} height={element.height} fill="rgba(0,0,0,0.001)" />
+        {element.groupedChildren.map((child) => {
+          const relX = child.x - (initialMinX === Infinity ? element.x : initialMinX);
+          const relY = child.y - (initialMinY === Infinity ? element.y : initialMinY);
+          return (
+            <Group key={child.id} x={relX} y={relY} rotation={child.rotation || 0}>
+              <SCADAElementRenderer element={child} telemetry={telemetry} />
+            </Group>
+          );
+        })}
+      </Group>
+    );
+  }
+
   switch (element.type) {
     case 'image_symbol':
     case 'custom_svg':
+    case 'polygon':
       return <CustomSvgRenderer element={element} telemetry={telemetry} />;
 
     case 'static_text':

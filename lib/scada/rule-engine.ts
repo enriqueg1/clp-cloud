@@ -94,3 +94,56 @@ export function evaluateElementDynamicState(
     fillRatio,
   };
 }
+
+export function evaluatePartDynamicColor(
+  part: import('@/types/scada').ShapePartConfig,
+  telemetry: Record<string, TelemetryPoint>
+): { fill: string; stroke?: string } {
+  let fill = part.fillColor || part.defaultFill;
+  let stroke = part.strokeColor || part.defaultStroke;
+
+  if (part.tagName && telemetry[part.tagName]) {
+    const rawVal = telemetry[part.tagName].value;
+
+    if (part.multistateRules && part.multistateRules.length > 0) {
+      part.multistateRules.forEach((rule) => {
+        let match = false;
+        const target = rule.value;
+
+        switch (rule.condition) {
+          case 'gt':
+            match = Number(rawVal) > Number(target);
+            break;
+          case '>=':
+            match = Number(rawVal) >= Number(target);
+            break;
+          case 'lt':
+            match = Number(rawVal) < Number(target);
+            break;
+          case '<=':
+            match = Number(rawVal) <= Number(target);
+            break;
+          case 'eq':
+          case '==':
+            match = String(rawVal) === String(target) || rawVal === target;
+            break;
+          case '!=':
+            match = String(rawVal) !== String(target);
+            break;
+          case 'between':
+            if (rule.secondValue !== undefined) {
+              match = Number(rawVal) >= Number(target) && Number(rawVal) <= Number(rule.secondValue);
+            }
+            break;
+        }
+
+        if (match && rule.fillColor) {
+          fill = rule.fillColor;
+        }
+      });
+    }
+  }
+
+  return { fill, stroke };
+}
+

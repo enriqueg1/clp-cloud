@@ -21,6 +21,7 @@ import {
   Circle as CircleIcon,
   Minus,
   Spline,
+  Pentagon,
   ArrowLeft,
   CheckCircle2,
   Loader2,
@@ -479,6 +480,12 @@ export const EditorHeader: React.FC = () => {
                 className="w-full text-left px-3 py-1.5 hover:bg-[#2563eb] hover:text-white flex items-center gap-2"
               >
                 <Spline className="w-4 h-4" /> Arco / Linha Curva
+              </button>
+              <button
+                onClick={() => handleAddShape('polygon')}
+                className="w-full text-left px-3 py-1.5 hover:bg-[#2563eb] hover:text-white flex items-center gap-2"
+              >
+                <Pentagon className="w-4 h-4" /> Polígono (P&ID)
               </button>
             </div>
           )}

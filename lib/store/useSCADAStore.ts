@@ -8,6 +8,8 @@ import {
   SCADAElementType,
   DataBinding,
   ConditionalRule,
+  ShapePartConfig,
+  PartMultistateRule,
 } from '@/types/scada';
 import { SymbolItem } from '@/lib/scada/symbol-library';
 
@@ -41,8 +43,11 @@ interface SCADAStoreState {
   selectElements: (ids: string[]) => void;
   selectAllElements: () => void;
   setActiveInspectorTab: (tab: 'transform' | 'binding' | 'conditionals') => void;
+  groupSelectedElements: () => void;
+  ungroupSelectedElement: () => void;
   
   addElement: (type: SCADAElementType) => void;
+  addMultipleElements: (newElements: SCADAElement[]) => void;
   addImageSymbol: (symbol: SymbolItem) => void;
   updateElement: (id: string, updates: Partial<SCADAElement>) => void;
   deleteElement: (id?: string) => void;
@@ -132,7 +137,23 @@ export const useSCADAStore = create<SCADAStoreState>((set, get) => ({
   
   setActiveInspectorTab: (tab) => set({ activeInspectorTab: tab }),
 
-  addImageSymbol: (symbol) => {
+  addMultipleElements: (newElements) => {
+    const { elements, history, historyIndex } = get();
+    if (!newElements || newElements.length === 0) return;
+
+    const nextElements = [...elements, ...newElements];
+    const newHistory = history.slice(0, historyIndex + 1);
+    const newIds = newElements.map((e) => e.id);
+
+    set({
+      elements: nextElements,
+      selectedElementIds: newIds,
+      history: [...newHistory, nextElements],
+      historyIndex: newHistory.length,
+    });
+  },
+
+  addImageSymbol: (symbol: SymbolItem & { subType?: string; parts?: Record<string, any> }) => {
     const { elements, history, historyIndex } = get();
     const id = `symbol-${Date.now().toString().slice(-5)}`;
 
@@ -140,10 +161,12 @@ export const useSCADAStore = create<SCADAStoreState>((set, get) => ({
       id,
       type: 'image_symbol',
       name: symbol.name,
-      symbolCategory: symbol.category,
       symbolId: symbol.id,
+      symbolCategory: symbol.category,
+      subType: symbol.subType,
       svgPath: symbol.svgPath,
       viewBox: symbol.viewBox,
+      parts: symbol.parts ? JSON.parse(JSON.stringify(symbol.parts)) : undefined,
       x: 150 + (elements.length * 20) % 200,
       y: 150 + (elements.length * 20) % 200,
       width: symbol.defaultWidth || 80,
@@ -338,6 +361,16 @@ export const useSCADAStore = create<SCADAStoreState>((set, get) => ({
             marker: 'none',
           },
         ],
+      };
+    } else if (type === 'polygon') {
+      defaultProps = {
+        width: 140,
+        height: 140,
+        fill: '#f7f2ea',
+        stroke: '#222222',
+        strokeWidth: 2.5,
+        svgPath: 'M 25 45 L 60 25 L 90 25 L 115 70 L 115 115 L 25 115 Z',
+        viewBox: '0 0 140 140',
       };
     }
 
@@ -667,6 +700,130 @@ export const useSCADAStore = create<SCADAStoreState>((set, get) => ({
         historyIndex: nextIdx,
       });
     }
+  },
+
+  groupSelectedElements: () => {
+    const { elements, selectedElementIds, history, historyIndex } = get();
+    if (selectedElementIds.length < 2) return;
+
+    const selectedEls = elements.filter((e) => selectedElementIds.includes(e.id));
+    if (selectedEls.length < 2) return;
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    selectedEls.forEach((el) => {
+      minX = Math.min(minX, el.x);
+      minY = Math.min(minY, el.y);
+      maxX = Math.max(maxX, el.x + el.width);
+      maxY = Math.max(maxY, el.y + el.height);
+    });
+
+    const groupW = Math.max(20, maxX - minX);
+    const groupH = Math.max(20, maxY - minY);
+
+    const groupId = `group-${Date.now().toString().slice(-5)}`;
+    const groupedElement: SCADAElement = {
+      id: groupId,
+      type: 'custom_svg',
+      subType: 'grouped_svg',
+      name: `Grupo (${selectedEls.length} objetos)`,
+      x: minX,
+      y: minY,
+      width: groupW,
+      height: groupH,
+      rotation: 0,
+      zIndex: elements.length,
+      fill: 'transparent',
+      stroke: 'transparent',
+      strokeWidth: 0,
+      opacity: 1,
+      viewBox: `0 0 ${groupW} ${groupH}`,
+      groupedChildren: JSON.parse(JSON.stringify(selectedEls)),
+      binding: {},
+      conditionals: [],
+    };
+
+    const remainingEls = elements.filter((e) => !selectedElementIds.includes(e.id));
+    const nextElements = [...remainingEls, groupedElement];
+    const newHistory = history.slice(0, historyIndex + 1);
+
+    set({
+      elements: nextElements,
+      selectedElementIds: [groupId],
+      activeInspectorTab: 'transform',
+      history: [...newHistory, nextElements],
+      historyIndex: newHistory.length,
+    });
+  },
+
+  ungroupSelectedElement: () => {
+    const { elements, selectedElementIds, history, historyIndex } = get();
+    if (selectedElementIds.length !== 1) return;
+
+    const targetId = selectedElementIds[0];
+    const targetEl = elements.find((e) => e.id === targetId);
+    if (!targetEl) return;
+
+    let childrenToRestore: SCADAElement[] = [];
+
+    if (targetEl.groupedChildren && targetEl.groupedChildren.length > 0) {
+      let initialMinX = Infinity;
+      let initialMinY = Infinity;
+      targetEl.groupedChildren.forEach((child) => {
+        initialMinX = Math.min(initialMinX, child.x);
+        initialMinY = Math.min(initialMinY, child.y);
+      });
+
+      const deltaX = targetEl.x - (initialMinX === Infinity ? targetEl.x : initialMinX);
+      const deltaY = targetEl.y - (initialMinY === Infinity ? targetEl.y : initialMinY);
+
+      childrenToRestore = targetEl.groupedChildren.map((child, idx) => ({
+        ...child,
+        id: `restored-${child.id.replace(/[^a-zA-Z0-9_]/g, '_')}-${Date.now().toString().slice(-4)}`,
+        x: Math.round(child.x + deltaX),
+        y: Math.round(child.y + deltaY),
+        zIndex: elements.length + idx,
+      }));
+    } else if (targetEl.parts && Object.keys(targetEl.parts).length > 0) {
+      const partEntries = Object.values(targetEl.parts);
+      childrenToRestore = partEntries.map((part, idx) => ({
+        id: `restored-${part.partId}-${Date.now().toString().slice(-4)}`,
+        type: 'custom_svg',
+        name: part.label || `Objeto ${idx + 1}`,
+        x: targetEl.x,
+        y: targetEl.y,
+        width: Math.round(targetEl.width),
+        height: Math.round(targetEl.height),
+        rotation: targetEl.rotation || 0,
+        zIndex: elements.length + idx,
+        fill: part.fillColor || part.defaultFill || '#0284c7',
+        stroke: part.strokeColor || part.defaultStroke || '#ffffff',
+        strokeWidth: 2,
+        opacity: targetEl.opacity || 1,
+        svgPath: part.svgPath,
+        viewBox: targetEl.viewBox,
+        binding: part.tagName ? { tagName: part.tagName } : {},
+        conditionals: [],
+      }));
+    } else {
+      return;
+    }
+
+    const restoredIds = childrenToRestore.map((e) => e.id);
+    const remainingEls = elements.filter((e) => e.id !== targetId);
+    const nextElements = [...remainingEls, ...childrenToRestore];
+    const newHistory = history.slice(0, historyIndex + 1);
+
+    set({
+      elements: nextElements,
+      selectedElementIds: restoredIds,
+      activeInspectorTab: 'transform',
+      history: [...newHistory, nextElements],
+      historyIndex: newHistory.length,
+    });
   },
 
   setTelemetryData: (data) =>

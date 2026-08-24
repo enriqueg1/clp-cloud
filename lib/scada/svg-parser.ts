@@ -49,6 +49,17 @@ function pointsToPath(pointsStr: string, isClosed = true): string {
   return d;
 }
 
+function pointsToRelativePath(pointsStr: string, minPx: number, minPy: number, isClosed = true): string {
+  const pts = pointsStr.trim().split(/[\s,]+/).map(Number).filter((n) => !isNaN(n));
+  if (pts.length < 4) return '';
+  let d = `M ${pts[0] - minPx} ${pts[1] - minPy}`;
+  for (let i = 2; i < pts.length - 1; i += 2) {
+    d += ` L ${pts[i] - minPx} ${pts[i + 1] - minPy}`;
+  }
+  if (isClosed) d += ' Z';
+  return d;
+}
+
 function convertVmlPathToSvgPath(vmlPath: string): string | null {
   if (!vmlPath) return null;
   const svgD = vmlPath
@@ -324,5 +335,307 @@ export function parseSvgString(svgMarkup: string): Omit<ClipboardImportResult, '
   } catch (err) {
     console.error('Error parsing SVG string:', err);
     return null;
+  }
+}
+
+/**
+ * Parses SVG markup string and decomposes all visual shapes (<rect>, <circle>, <ellipse>, <line>, <polygon>, <path>)
+ * into 100% independent, native Canvas SCADAElement objects.
+ */
+export function parseSvgToNativeElements(
+  svgMarkup: string,
+  targetPos: { x: number; y: number } = { x: 200, y: 150 }
+): import('@/types/scada').SCADAElement[] {
+  const nativeElements: import('@/types/scada').SCADAElement[] = [];
+
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(svgMarkup, 'image/svg+xml');
+    const svgEl = doc.querySelector('svg');
+    if (!svgEl) return [];
+
+    let viewBox = svgEl.getAttribute('viewBox') || '';
+    let svgWidth = parseFloat(svgEl.getAttribute('width') || '0');
+    let svgHeight = parseFloat(svgEl.getAttribute('height') || '0');
+
+    if (!viewBox) {
+      if (svgWidth > 0 && svgHeight > 0) {
+        viewBox = `0 0 ${svgWidth} ${svgHeight}`;
+      } else {
+        viewBox = '0 0 500 500';
+      }
+    }
+
+    // Helper to parse transform translate(tx, ty) & matrix(a,b,c,d,tx,ty)
+    const parseTranslate = (transformStr: string | null): { tx: number; ty: number } => {
+      if (!transformStr) return { tx: 0, ty: 0 };
+      let tx = 0;
+      let ty = 0;
+
+      const translateMatch = transformStr.match(/translate\(\s*([-\d.]+)\s*[,x\s]?\s*([-\d.]+)?\s*\)/i);
+      if (translateMatch) {
+        tx = parseFloat(translateMatch[1]) || 0;
+        ty = parseFloat(translateMatch[2]) || 0;
+      }
+
+      const matrixMatch = transformStr.match(/matrix\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/i);
+      if (matrixMatch) {
+        tx += parseFloat(matrixMatch[5]) || 0;
+        ty += parseFloat(matrixMatch[6]) || 0;
+      }
+
+      return { tx, ty };
+    };
+
+    const traverse = (node: Element, parentTx = 0, parentTy = 0, parentFill?: string, parentStroke?: string) => {
+      const transformAttr = node.getAttribute('transform');
+      const { tx: localTx, ty: localTy } = parseTranslate(transformAttr);
+      const currentTx = parentTx + localTx;
+      const currentTy = parentTy + localTy;
+
+      const rawFill = node.getAttribute('fill');
+      const nodeFill = rawFill && rawFill !== 'inherit' ? rawFill : parentFill;
+
+      const rawStroke = node.getAttribute('stroke');
+      const nodeStroke = rawStroke && rawStroke !== 'inherit' ? rawStroke : parentStroke;
+
+      const tag = node.tagName.toLowerCase();
+
+      const getFinalFill = () => {
+        if (!nodeFill || nodeFill === 'none' || nodeFill === 'transparent') return 'transparent';
+        return nodeFill;
+      };
+
+      const getFinalStroke = () => {
+        if (!nodeStroke || nodeStroke === 'none' || nodeStroke === 'transparent') return '#ffffff';
+        return nodeStroke;
+      };
+
+      const getStrokeWidth = () => {
+        const sw = parseFloat(node.getAttribute('stroke-width') || node.getAttribute('strokeWidth') || '2');
+        return isNaN(sw) ? 2 : Math.max(1, sw);
+      };
+
+      const now = Date.now();
+      const idx = nativeElements.length + 1;
+      const id = `elem_${now}_${idx}`;
+
+      if (tag === 'rect') {
+        const rx = parseFloat(node.getAttribute('x') || '0') + currentTx;
+        const ry = parseFloat(node.getAttribute('y') || '0') + currentTy;
+        const rw = parseFloat(node.getAttribute('width') || '0');
+        const rh = parseFloat(node.getAttribute('height') || '0');
+
+        if (rw > 0 && rh > 0) {
+          nativeElements.push({
+            id,
+            type: 'rectangle',
+            name: `Retângulo ${idx}`,
+            x: Math.round(rx),
+            y: Math.round(ry),
+            width: Math.round(rw),
+            height: Math.round(rh),
+            rotation: 0,
+            zIndex: idx,
+            fill: getFinalFill(),
+            stroke: getFinalStroke(),
+            strokeWidth: getStrokeWidth(),
+            opacity: 1,
+            binding: {},
+            conditionals: [],
+          });
+        }
+      } else if (tag === 'circle') {
+        const cx = parseFloat(node.getAttribute('cx') || '0') + currentTx;
+        const cy = parseFloat(node.getAttribute('cy') || '0') + currentTy;
+        const r = parseFloat(node.getAttribute('r') || '0');
+
+        if (r > 0) {
+          nativeElements.push({
+            id,
+            type: 'circle',
+            name: `Círculo ${idx}`,
+            x: Math.round(cx - r),
+            y: Math.round(cy - r),
+            width: Math.round(r * 2),
+            height: Math.round(r * 2),
+            rotation: 0,
+            zIndex: idx,
+            fill: getFinalFill(),
+            stroke: getFinalStroke(),
+            strokeWidth: getStrokeWidth(),
+            opacity: 1,
+            binding: {},
+            conditionals: [],
+          });
+        }
+      } else if (tag === 'ellipse') {
+        const cx = parseFloat(node.getAttribute('cx') || '0') + currentTx;
+        const cy = parseFloat(node.getAttribute('cy') || '0') + currentTy;
+        const rx = parseFloat(node.getAttribute('rx') || '0');
+        const ry = parseFloat(node.getAttribute('ry') || '0');
+
+        if (rx > 0 && ry > 0) {
+          nativeElements.push({
+            id,
+            type: 'circle',
+            name: `Elipse ${idx}`,
+            x: Math.round(cx - rx),
+            y: Math.round(cy - ry),
+            width: Math.round(rx * 2),
+            height: Math.round(ry * 2),
+            rotation: 0,
+            zIndex: idx,
+            fill: getFinalFill(),
+            stroke: getFinalStroke(),
+            strokeWidth: getStrokeWidth(),
+            opacity: 1,
+            binding: {},
+            conditionals: [],
+          });
+        }
+      } else if (tag === 'line') {
+        const x1 = parseFloat(node.getAttribute('x1') || '0') + currentTx;
+        const y1 = parseFloat(node.getAttribute('y1') || '0') + currentTy;
+        const x2 = parseFloat(node.getAttribute('x2') || '0') + currentTx;
+        const y2 = parseFloat(node.getAttribute('y2') || '0') + currentTy;
+
+        const lx = Math.min(x1, x2);
+        const ly = Math.min(y1, y2);
+        const lw = Math.max(Math.abs(x2 - x1), 1);
+        const lh = Math.max(Math.abs(y2 - y1), 1);
+
+        const relX1 = x1 - lx;
+        const relY1 = y1 - ly;
+        const relX2 = x2 - lx;
+        const relY2 = y2 - ly;
+
+        const strokeDasharray = node.getAttribute('stroke-dasharray');
+        let dashStyle: 'solid' | 'dashed' | 'dotted' = 'solid';
+        if (strokeDasharray && strokeDasharray !== 'none') {
+          dashStyle = 'dashed';
+        }
+
+        nativeElements.push({
+          id,
+          type: 'line',
+          name: `Linha ${idx}`,
+          x: Math.round(lx),
+          y: Math.round(ly),
+          width: Math.round(lw),
+          height: Math.round(lh),
+          rotation: 0,
+          zIndex: idx,
+          fill: 'transparent',
+          stroke: getFinalStroke(),
+          strokeWidth: getStrokeWidth(),
+          opacity: 1,
+          points: [relX1, relY1, relX2, relY2],
+          dashStyle,
+          binding: {},
+          conditionals: [],
+        });
+      } else if (tag === 'polygon' || tag === 'polyline') {
+        const ptsStr = node.getAttribute('points') || '';
+        const rawPts = ptsStr.trim().split(/[\s,]+/).map(Number).filter((n) => !isNaN(n));
+        if (rawPts.length >= 4) {
+          let minPx = Infinity;
+          let minPy = Infinity;
+          let maxPx = -Infinity;
+          let maxPy = -Infinity;
+
+          for (let i = 0; i < rawPts.length - 1; i += 2) {
+            const px = rawPts[i] + currentTx;
+            const py = rawPts[i + 1] + currentTy;
+            minPx = Math.min(minPx, px);
+            minPy = Math.min(minPy, py);
+            maxPx = Math.max(maxPx, px);
+            maxPy = Math.max(maxPy, py);
+          }
+
+          const pw = Math.max(1, maxPx - minPx);
+          const ph = Math.max(1, maxPy - minPy);
+
+          const isClosed = tag === 'polygon';
+          const relPath = pointsToRelativePath(ptsStr, minPx - currentTx, minPy - currentTy, isClosed);
+
+          nativeElements.push({
+            id,
+            type: 'polygon',
+            name: tag === 'polygon' ? `Polígono ${idx}` : `Polinha ${idx}`,
+            x: Math.round(minPx),
+            y: Math.round(minPy),
+            width: Math.round(pw),
+            height: Math.round(ph),
+            rotation: 0,
+            zIndex: idx,
+            fill: getFinalFill(),
+            stroke: getFinalStroke(),
+            strokeWidth: getStrokeWidth(),
+            opacity: 1,
+            svgPath: relPath,
+            viewBox: `0 0 ${pw} ${ph}`,
+            binding: {},
+            conditionals: [],
+          });
+        }
+      } else if (tag === 'path') {
+        const d = node.getAttribute('d');
+        if (d && d.trim().length > 3) {
+          nativeElements.push({
+            id,
+            type: 'custom_svg',
+            name: `Vetor Path ${idx}`,
+            x: Math.round(currentTx),
+            y: Math.round(currentTy),
+            width: 100,
+            height: 100,
+            rotation: 0,
+            zIndex: idx,
+            fill: getFinalFill(),
+            stroke: getFinalStroke(),
+            strokeWidth: getStrokeWidth(),
+            opacity: 1,
+            svgPath: d.trim(),
+            viewBox: `0 0 100 100`,
+            binding: {},
+            conditionals: [],
+          });
+        }
+      }
+
+      Array.from(node.children).forEach((child) => {
+        traverse(child, currentTx, currentTy, nodeFill, nodeStroke);
+      });
+    };
+
+    const rootFill = svgEl.getAttribute('fill') || undefined;
+    const rootStroke = svgEl.getAttribute('stroke') || undefined;
+    Array.from(svgEl.children).forEach((child) => {
+      traverse(child, 0, 0, rootFill, rootStroke);
+    });
+
+    if (nativeElements.length === 0) return [];
+
+    let gMinX = Infinity;
+    let gMinY = Infinity;
+
+    nativeElements.forEach((el) => {
+      gMinX = Math.min(gMinX, el.x);
+      gMinY = Math.min(gMinY, el.y);
+    });
+
+    const offsetX = targetPos.x - (gMinX === Infinity ? 0 : gMinX);
+    const offsetY = targetPos.y - (gMinY === Infinity ? 0 : gMinY);
+
+    nativeElements.forEach((el) => {
+      el.x = Math.max(0, el.x + offsetX);
+      el.y = Math.max(0, el.y + offsetY);
+    });
+
+    return nativeElements;
+  } catch (err) {
+    console.error('Error parsing SVG to native elements:', err);
+    return [];
   }
 }

@@ -17,6 +17,9 @@ import {
   AlignCenter,
   Sparkles,
   CheckCircle2,
+  Layers,
+  FolderPlus,
+  FolderMinus,
 } from 'lucide-react';
 
 interface ContextMenuProps {
@@ -198,10 +201,43 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, elementId, onClo
         <span className="text-[10px] opacity-60 font-mono">Del</span>
       </button>
 
+      {/* Group & Ungroup Operations */}
+      <div className="my-1 border-t border-slate-300" />
+      {selectedElementIds.length >= 2 && (
+        <button
+          onClick={() => {
+            useSCADAStore.getState().groupSelectedElements();
+            onClose();
+          }}
+          className="w-full text-left px-3 py-1.5 bg-sky-50 hover:bg-sky-600 hover:text-white text-sky-900 font-bold flex items-center justify-between transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <FolderPlus className="w-3.5 h-3.5 text-sky-600 group-hover:text-white" />
+            Agrupar Elementos
+          </span>
+          <span className="text-[10px] opacity-70 font-mono">Ctrl+G</span>
+        </button>
+      )}
+
+      {(el?.subType === 'grouped_svg' || (el?.groupedChildren && el.groupedChildren.length > 0) || (el?.parts && Object.keys(el.parts).length > 0)) && (
+        <button
+          onClick={() => {
+            useSCADAStore.getState().ungroupSelectedElement();
+            onClose();
+          }}
+          className="w-full text-left px-3 py-1.5 bg-amber-50 hover:bg-amber-600 hover:text-white text-amber-900 font-bold flex items-center justify-between transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <FolderMinus className="w-3.5 h-3.5 text-amber-600 group-hover:text-white" />
+            Desagrupar Objeto
+          </span>
+          <span className="text-[10px] opacity-70 font-mono">Ctrl+Shift+G</span>
+        </button>
+      )}
+
       {/* Alignment options when multi-selected */}
       {selectedElementIds.length >= 2 && (
         <>
-          <div className="my-1 border-t border-slate-300" />
           <button
             onClick={() => {
               alignElements('center');
